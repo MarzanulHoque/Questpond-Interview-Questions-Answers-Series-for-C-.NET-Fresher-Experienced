@@ -2,7 +2,7 @@
 
 [<- All modules](../README.md)
 
-Answers are written for interviews: a short direct answer first, then the points that back it up, with C# (.NET 8) code where it adds something.
+Each answer starts with a direct definition, then covers why and when to use it, how it works (with C# / .NET 8 code where useful), how it is applied in real projects, its trade-offs, and the follow-up questions interviewers typically ask.
 
 | # | Part | Questions | Count |
 |---|---|---|---|
