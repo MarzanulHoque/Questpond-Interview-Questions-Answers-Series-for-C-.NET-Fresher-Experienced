@@ -4,64 +4,106 @@
 
 ### Q46. What is polymorphism?
 
-**Polymorphism ("many forms") is the ability of the same method call or object reference to behave differently depending on context - either the arguments passed (overloading) or the actual runtime type of the object (overriding).**
+Polymorphism means **"many forms"**. It is the ability of the **same method call to behave differently** depending on the context - either the **arguments** we pass (overloading) or the **actual object** behind a reference (overriding).
+
+Let us see a simple example. We have a list of shapes, and we call `Area()` on each one. We write one line of code, but each shape calculates its area in its own way.
 
 ```csharp
-List<Shape> shapes = [new Circle { R = 1 }, new Square { Side = 2 }];
-foreach (var s in shapes)
-    Console.WriteLine(s.Area());     // each shape computes its own area
+public abstract class Shape { public abstract double Area(); }
+
+public class Circle : Shape
+{
+    public double Radius { get; init; }
+    public override double Area() => Math.PI * Radius * Radius;
+}
+
+public class Square : Shape
+{
+    public double Side { get; init; }
+    public override double Area() => Side * Side;
+}
+
+List<Shape> shapes = [new Circle { Radius = 1 }, new Square { Side = 2 }];
+foreach (var shape in shapes)
+    Console.WriteLine(shape.Area());     // 3.14..., then 4 - same call, different behavior
 ```
 
-- Benefit: write code against a base type/interface and plug in new implementations without changing that code (Open/Closed principle).
-- Types: compile-time (static) and runtime (dynamic) - see Q48.
+**Why it is useful:** The loop is written against `Shape`. Tomorrow we can add a `Triangle` class and the loop does not change at all - that is the Open/Closed Principle in action.
+
+**Note:** There are two types of polymorphism - **static (compile-time)** and **dynamic (runtime)**. See Q48.
+
+**In one line for the interview:** "Polymorphism means the same call behaves differently based on the arguments or the actual object type."
 
 ### Q47. Can polymorphism work without inheritance?
 
-**Yes, partially. Compile-time polymorphism (method and operator overloading) and generics need no inheritance; runtime polymorphism via overriding does require inheritance (or interface implementation).**
+**Yes, partially.** The classic answer is:
 
-- Method overloading - same class, no inheritance.
-- Operator overloading.
-- Generics (parametric polymorphism): `List<T>` works for any `T`.
-- Interfaces: unrelated classes implementing `IComparable` behave polymorphically (technically interface implementation, not class inheritance).
-- Duck typing / patterns: `foreach` only needs a `GetEnumerator()` method; `dynamic`.
+- **Static (compile-time) polymorphism works without inheritance** - method overloading and operator overloading happen inside a single class.
+- **Dynamic (runtime) polymorphism needs inheritance** - overriding requires a base class with `virtual`/`abstract` members, or an interface.
 
-Expected classic answer: *"Static polymorphism (overloading) works without inheritance; dynamic polymorphism (overriding) needs inheritance."*
+**Other forms that do not need class inheritance:**
+- **Generics** (parametric polymorphism) - `List<T>` works with any `T`.
+- **Interfaces** - unrelated classes implementing `IComparable<T>` can be used polymorphically. Strictly this is interface implementation, not class inheritance.
+- **Duck typing** - `foreach` only needs a `GetEnumerator()` method, and `dynamic` resolves members at runtime.
+
+**In one line for the interview:** "Static polymorphism like overloading works without inheritance; dynamic polymorphism through overriding needs inheritance or an interface."
 
 ### Q48. Explain static vs dynamic polymorphism?
 
-**Static (compile-time) polymorphism is resolved by the compiler via method or operator overloading; dynamic (runtime) polymorphism is resolved at runtime based on the actual object type via virtual method overriding.**
+- **Static polymorphism** is resolved by the **compiler** at **compile time**. It is achieved through **method overloading** and **operator overloading**. Also called **early binding**.
+- **Dynamic polymorphism** is resolved at **runtime** based on the **actual object type**. It is achieved through **method overriding** (`virtual` / `override`, `abstract`) and interfaces. Also called **late binding**.
 
-| | Static / Compile-time | Dynamic / Runtime |
-|---|---|---|
-| Achieved by | Method overloading, operator overloading | Method overriding (`virtual`/`override`, `abstract`), interfaces |
-| Binding | Early binding | Late binding (virtual method table) |
-| Inheritance needed | No | Yes (or interface implementation) |
-| Performance | Slightly faster | Small virtual dispatch overhead |
-| Flexibility | Less | More - behavior chosen at runtime |
+Let us see both:
 
 ```csharp
-// Static
+// STATIC - the compiler picks the method from the argument type
 void Print(int x)    => Console.WriteLine($"int {x}");
 void Print(string s) => Console.WriteLine($"string {s}");
-Print(5); Print("hi");           // decided at compile time
 
-// Dynamic
-Animal a = GetAnimal();          // could return Dog or Cat
-a.Speak();                       // decided at runtime
+Print(5);        // int 5       - decided at compile time
+Print("hi");     // string hi   - decided at compile time
+
+// DYNAMIC - the runtime picks the method from the object type
+Animal animal = GetAnimalFromConfig();   // could be Dog or Cat
+animal.Speak();                          // decided at runtime
 ```
+
+In the second case the compiler cannot know which `Speak()` will run, because the object is only known when the program runs.
+
+| Aspect | Static / Compile-time | Dynamic / Runtime |
+|---|---|---|
+| Achieved by | Method overloading, operator overloading | Method overriding, abstract methods, interfaces |
+| Binding | Early binding | Late binding (via the virtual method table) |
+| Inheritance needed | No | Yes (or interface implementation) |
+| Decided by | Compiler, from the argument types | Runtime, from the actual object type |
+| Performance | Slightly faster | Small virtual-dispatch overhead |
+| Flexibility | Less | More - behavior can be chosen at runtime |
+
+**Real project example:** "Our report service has overloads `Export(Report)` and `Export(Report, ExportOptions)` - static polymorphism. The actual export format is dynamic: `IReportExporter` is implemented by `PdfExporter` and `ExcelExporter`, and the right one is injected at runtime based on the user's choice."
+
+**Cross-questions:**
+- *What is a virtual method table (v-table)?* - A per-type table of method addresses; a virtual call looks up the correct method for the actual object at runtime.
+- *Is method hiding (`new`) runtime polymorphism?* - No; with hiding, the reference type decides at compile time.
+- *Which is better?* - Neither; overloading is for convenience on different inputs, overriding is for extensible behavior.
+
+**In one line for the interview:** "Static polymorphism is overloading, decided at compile time; dynamic polymorphism is overriding, decided at runtime based on the actual object."
 
 ### Q49. Explain operator overloading?
 
-**Operator overloading lets you redefine how operators (`+`, `-`, `==`, `<`, etc.) work for your own types by writing `public static` operator methods, so custom types can be used naturally like built-in types.**
+Operator overloading lets us **define how operators like `+`, `-`, `==` or `>` behave for our own types**, so a custom type can be used as naturally as a built-in type.
+
+Let us take a `Money` type. Without operator overloading we would write `Money.Add(a, b)`. With it, we can simply write `a + b`.
 
 ```csharp
 public readonly record struct Money(decimal Amount, string Currency)
 {
     public static Money operator +(Money a, Money b)
     {
-        if (a.Currency != b.Currency) throw new InvalidOperationException("Currency mismatch");
+        if (a.Currency != b.Currency)
+            throw new InvalidOperationException("Currency mismatch");
         return new Money(a.Amount + b.Amount, a.Currency);
     }
+
     public static bool operator >(Money a, Money b) => a.Amount > b.Amount;
     public static bool operator <(Money a, Money b) => a.Amount < b.Amount;
 }
@@ -69,11 +111,15 @@ public readonly record struct Money(decimal Amount, string Currency)
 var total = new Money(10, "USD") + new Money(5, "USD");   // Money { Amount = 15, Currency = USD }
 ```
 
-- Must be `public static`; at least one parameter must be the containing type.
-- Some must be overloaded in pairs: `==`/`!=`, `<`/`>`, `<=`/`>=` (also override `Equals`/`GetHashCode` when overloading `==`).
-- Cannot overload: `=`, `&&`, `||` (directly), `?:`, `new`, `is`, `as`, `typeof`, `.`. Compound assignments like `+=` are derived automatically from `+`.
-- Also: `implicit`/`explicit` conversion operators. Since C# 11, generic math uses `static abstract` interface operators (`INumber<T>`).
-- It is a form of compile-time polymorphism.
+**Note - rules interviewers check:**
+1. An operator method must be **`public static`**, and at least one parameter must be the containing type.
+2. Some operators must be overloaded **in pairs**: `==` / `!=`, `<` / `>`, `<=` / `>=`. When you overload `==`, also override `Equals` and `GetHashCode`.
+3. Some operators **cannot** be overloaded: `=`, `&&` and `||` (directly), `?:`, `new`, `is`, `as`, `typeof`, `.`.
+4. Compound assignments such as `+=` are derived automatically from `+`.
+5. We can also define **`implicit` / `explicit` conversion operators**.
+6. Operator overloading is a form of **static (compile-time) polymorphism**.
+
+**In one line for the interview:** "Operator overloading lets us define the behavior of operators like + or == for our own types using public static operator methods."
 
 ---
 
