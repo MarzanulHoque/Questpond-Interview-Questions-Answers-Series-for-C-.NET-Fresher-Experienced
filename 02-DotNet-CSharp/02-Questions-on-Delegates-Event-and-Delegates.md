@@ -4,197 +4,212 @@
 
 ### Q31. What is a delegate and How to create a delegate?
 
-**In simple words:** A **delegate** is a type-safe reference to a method. "Type-safe" means it can only point to methods with a matching **signature** (same parameters and same return type). You use it in three steps: **declare** the delegate type, **point** it at a method, and **invoke** (call) it.
+A delegate is a **pointer to a function**, and it is **type-safe**. Type-safe means a delegate can only point to methods whose signature matches it - the same input parameters and the same return type.
 
-**Real-life example:** A TV remote button is a delegate. You "program" the button to a channel (point it to a method), and when you press it (invoke), that channel plays.
+Creating and using a delegate is a three-step process:
 
-**How it works / key points:**
-- Step 1 - **Declare**: describe the method shape.
-- Step 2 - **Create**: assign a matching method to it.
-- Step 3 - **Invoke**: call it like a method.
-- **Built-in delegates** (preferred today, so custom delegates are rarely needed):
-  - **`Action<...>`**: returns `void`.
-  - **`Func<..., TResult>`**: returns a value (the last type is the return type).
-  - **`Predicate<T>`**: returns `bool`.
+**Step 1 - Declare the delegate.** The declaration describes the "shape" of the method it can point to.
 
-**Code example:**
 ```csharp
-// 1. Declare: any method that takes two ints and returns an int
-public delegate int MathOp(int a, int b);
-
-public class Calc
-{
-    public static int Add(int a, int b) => a + b;   // matches the MathOp shape
-}
-
-// 2. Create / point to a method
-MathOp op = Calc.Add;            // or: new MathOp(Calc.Add)
-
-// 3. Invoke
-int result = op(2, 3);           // 5  (same as op.Invoke(2, 3))
-
-// Lambdas + built-in generic delegates (preferred today)
-Func<int, int, int> mul = (a, b) => a * b;      // two ints in, int out
-Action<string> log = Console.WriteLine;         // string in, nothing out
-Predicate<int> isEven = n => n % 2 == 0;        // int in, bool out
+public delegate int MathOp(int a, int b);   // points to any method: (int, int) -> int
 ```
 
-**Say this in the interview:**
-> "A delegate is a type-safe reference to a method with a specific signature. I declare the delegate type, assign a matching method or lambda, and invoke it. In modern C# I mostly use the built-in Func, Action and Predicate instead of declaring custom delegates."
+**Step 2 - Point the delegate to a method.** The method must match the signature.
+
+```csharp
+public class Calc
+{
+    public static int Add(int a, int b) => a + b;
+}
+
+MathOp op = Calc.Add;          // or: MathOp op = new MathOp(Calc.Add);
+```
+
+**Step 3 - Invoke the delegate.**
+
+```csharp
+int result = op(2, 3);         // 5  (same as op.Invoke(2, 3))
+```
+
+**Note:**
+- In modern C# we rarely declare custom delegates. .NET gives us ready-made generic delegates:
+  - `Action<...>` - for methods that return `void`.
+  - `Func<..., TResult>` - for methods that return a value; the **last** type is the return type.
+  - `Predicate<T>` - for methods that return `bool`.
+
+```csharp
+Func<int, int, int> multiply = (a, b) => a * b;
+Action<string> log = Console.WriteLine;
+Predicate<int> isEven = n => n % 2 == 0;
+```
+
+**In one line for the interview:** "A delegate is a type-safe function pointer - we declare it, point it to a method with a matching signature, and invoke it."
 
 ### Q32. Where have you used delegates?
 
-**In simple words:** Delegates are everywhere in real projects: **callbacks**, **events**, **LINQ**, and passing **behaviour** (a "strategy") into a method.
+The real use of a delegate is **callbacks** - when a method finishes its work, it calls back the caller through the delegate. The caller decides *what* should happen; the method only decides *when*.
 
-**Real-life example:** A pizza shop asks, "How should we tell you the order is ready - SMS or call?" You hand them the method. That is a delegate in daily life.
+Let us take a simple example. We have a long-running file-processing method and the caller wants to show progress. The method does not know whether progress goes to the console, a progress bar or a log file - so the caller passes that logic in as a delegate.
 
-**How it works / key points:**
-- **LINQ**: `orders.Where(o => o.Total > 100)` - `Where` takes a `Func<T,bool>`.
-- **Events / UI**: button click handlers, `INotifyPropertyChanged`.
-- **Callbacks**: progress reporting from a long-running process (`IProgress<T>`, `Action<int> onProgress`).
-- **ASP.NET Core**:
-  - Middleware: `app.Use(async (ctx, next) => ...)`.
-  - Minimal API handlers.
-  - Factory registrations: `services.AddScoped(sp => new Foo(...))`.
-  - Options configuration via `Action<TOptions>`.
-- **Threading**: `Task.Run(() => ...)`, `Thread` start methods.
-- **Strategy pattern without classes**: pass a `Func<decimal, decimal>` as a discount rule.
-
-**Code example:**
 ```csharp
-// The caller decides what to do with progress - the method just reports it
 void ProcessFile(string path, Action<int> onProgress)
 {
     for (int i = 0; i <= 100; i += 10)
-        onProgress(i);                          // call back with the current percent
+    {
+        // ... process part of the file ...
+        onProgress(i);                       // call back the caller
+    }
 }
 
-ProcessFile("a.csv", p => Console.WriteLine($"{p}%"));   // print progress to the console
+// Caller 1: show on console
+ProcessFile("orders.csv", p => Console.WriteLine($"{p}% done"));
+
+// Caller 2: update a progress bar
+ProcessFile("orders.csv", p => progressBar.Value = p);
 ```
 
-**Say this in the interview:**
-> "I use delegates daily - in LINQ predicates, event handlers, progress callbacks, and in ASP.NET Core for middleware, Minimal API handlers and factory registrations. I also use Func parameters as a lightweight strategy pattern, for example passing a discount rule into a pricing method."
+**Other places where we use delegates every day:**
+- **LINQ** - `orders.Where(o => o.Total > 100)`; `Where` takes a `Func<Order, bool>`.
+- **Events** - every event in .NET (button click, `PropertyChanged`) is built on delegates.
+- **ASP.NET Core** - inline middleware `app.Use(async (ctx, next) => ...)`, Minimal API handlers `app.MapGet("/", () => "Hello")`, and factory registrations `services.AddScoped(sp => ...)`.
+- **Threading** - `Task.Run(() => DoWork())`.
+- **Strategy without classes** - passing a `Func<decimal, decimal>` as a discount rule into a pricing method.
+
+**In one line for the interview:** "I have used delegates mainly for callbacks - progress reporting, LINQ predicates, event handlers and middleware in ASP.NET Core."
 
 ### Q33. What is a Multicast delegates?
 
-**In simple words:** A **multicast delegate** points to **more than one method**. These methods are kept in an **invocation list**. When you call the delegate, all methods run, one after another, in order. Add methods with `+=` and remove them with `-=`.
+A normal delegate points to one method. A **multicast delegate points to more than one method**. When we invoke it, **all the methods are called one after another**, in the order in which they were added.
 
-**Real-life example:** A school sends one announcement, and it goes by email, SMS and the notice board at once. One trigger, many actions.
+We add methods using `+=` and remove them using `-=`.
 
-**How it works / key points:**
-- If the delegate **returns a value**, only the **last** method's return value is kept.
-- If one method **throws**, the rest are **not** called. To be safe, use **`GetInvocationList()`** and call each method in its own try/catch.
-- Every delegate type in C# derives from **`System.MulticastDelegate`**.
-
-**Code example:**
 ```csharp
-Action<string> notify = SendEmail;   // first method
-notify += SendSms;                   // add a second method
-notify += WriteLog;                  // add a third method
-notify("Order placed");              // calls SendEmail, SendSms, WriteLog in order
-notify -= SendSms;                   // remove SendSms from the list
+Action<string> notify = SendEmail;
+notify += SendSms;          // add second method
+notify += WriteLog;         // add third method
+
+notify("Order placed");     // calls SendEmail -> SendSms -> WriteLog
+
+notify -= SendSms;          // remove SendSms
 ```
 
-**Say this in the interview:**
-> "A multicast delegate holds an invocation list of several methods and calls them all in order. I add with += and remove with -=. If it returns a value, only the last result is kept, and if one handler throws, the rest are skipped unless I loop through GetInvocationList myself."
+Internally, the delegate keeps these methods in an **invocation list**.
+
+**Note - points interviewers check:**
+1. If the delegate **returns a value**, you get only the **last** method's return value.
+2. If one method **throws an exception**, the remaining methods are **not** called. If you want each method to run independently, loop through `GetInvocationList()` and call each one inside its own `try/catch`.
+3. Every delegate in C# derives from `System.MulticastDelegate`.
+
+**In one line for the interview:** "A multicast delegate holds references to multiple methods and calls all of them, in sequence, when invoked."
 
 ### Q34. What is a Event?
 
-**In simple words:** An **event** is a wrapper around a (multicast) delegate. It follows the **publisher-subscriber** model: only the class that declares the event can **raise** it; outside code can only **subscribe (`+=`)** or **unsubscribe (`-=`)**.
+Events are used for **publisher-subscriber** communication. One class **publishes** (raises) a notification, and many other classes **subscribe** to it and react.
 
-**Real-life example:** A fire alarm in a building. Only the alarm system can ring it. People can choose to listen (subscribe), but they cannot ring it themselves or remove other people from hearing it.
+An event is built on top of a delegate - you can think of it as a **delegate with a protective cover**:
+- Only the class that **declares** the event can **raise** it.
+- Outside classes can only **subscribe (`+=`)** or **unsubscribe (`-=`)**.
 
-**How it works / key points:**
-- It **encapsulates** (protects) the delegate, so subscribers cannot overwrite others with `=` or raise the event themselves.
-- Standard signature: `void Handler(object? sender, TEventArgs e)`, using **`EventHandler`** / **`EventHandler<T>`**.
-  - `sender` = who raised the event; `e` = the event data.
-- Examples: button `Click`, `FileSystemWatcher.Changed`, `INotifyPropertyChanged.PropertyChanged`.
+Take a button on a screen. The button is the publisher and raises `Click`. Different parts of the application subscribe to `Click` and do their own work - but none of them can raise `Click` themselves, and none of them can remove another subscriber.
 
-**Say this in the interview:**
-> "An event is a wrapper over a multicast delegate for publisher-subscriber. Only the declaring class can raise it; outside code can only subscribe or unsubscribe. The standard pattern uses EventHandler of T with a sender and event args, like a button's Click event."
+**Note:**
+- The standard .NET event signature is `void Handler(object? sender, TEventArgs e)`:
+  - `sender` - the object that raised the event.
+  - `e` - the data that comes with the event.
+- So we normally declare events with the built-in delegates `EventHandler` or `EventHandler<T>`.
+- Examples: `Button.Click`, `FileSystemWatcher.Changed`, `INotifyPropertyChanged.PropertyChanged`.
+
+**In one line for the interview:** "An event is an encapsulated delegate used for publisher-subscriber - only the owner raises it, others can only subscribe and unsubscribe."
 
 ### Q35. How to create a event?
 
-**In simple words:** Declare an **`event`** using a delegate type (best is **`EventHandler<T>`**). Raise it inside the class with **`?.Invoke`**. Subscribe from outside with **`+=`**.
+Let us create an event step by step. The scenario: whenever an order is placed, other parts of the system (email, warehouse) should get notified.
 
-**Real-life example:** An online shop (publisher) announces "Order placed!". The email team and the warehouse team (subscribers) each react in their own way.
+**Step 1 - Create a class for the event data.** It inherits from `EventArgs`.
 
-**How it works / key points:**
-- Step 1: create an **event data** class (inherits `EventArgs`).
-- Step 2: the **publisher** declares the event and raises it.
-- Step 3: the **subscriber** attaches a handler.
-- Always **unsubscribe (`-=`)** from long-lived publishers to avoid **memory leaks** - the publisher keeps a reference to the subscriber, so the GC cannot free it.
-
-**Code example:**
 ```csharp
-// 1. Event data: what information is sent with the event
 public class OrderEventArgs : EventArgs
 {
     public int OrderId { get; init; }
 }
+```
 
-// 2. Publisher: owns and raises the event
+**Step 2 - Declare the event in the publisher and raise it.**
+
+```csharp
 public class OrderService
 {
     public event EventHandler<OrderEventArgs>? OrderPlaced;   // the event
 
     public void PlaceOrder(int id)
     {
-        // ... save order
-        OnOrderPlaced(new OrderEventArgs { OrderId = id });   // tell everyone
+        // ... save the order ...
+        OnOrderPlaced(new OrderEventArgs { OrderId = id });
     }
 
     protected virtual void OnOrderPlaced(OrderEventArgs e)
-        => OrderPlaced?.Invoke(this, e);     // ?. = only raise if someone subscribed (thread-safe null check)
+        => OrderPlaced?.Invoke(this, e);   // raise only if someone has subscribed
 }
-
-// 3. Subscriber: reacts to the event
-var svc = new OrderService();
-svc.OrderPlaced += (s, e) => Console.WriteLine($"Email for order {e.OrderId}");
-svc.PlaceOrder(101);                         // prints "Email for order 101"
 ```
 
-**Say this in the interview:**
-> "I create an EventArgs class for the data, declare 'public event EventHandler of T' in the publisher, and raise it with ?.Invoke from a protected virtual OnXxx method. Subscribers attach with +=. I always unsubscribe from long-lived publishers to avoid memory leaks."
+**Step 3 - Subscribe from the subscriber.**
 
-**Common mistake / tip:** Forgetting `-=` is a classic memory-leak cause in .NET apps.
+```csharp
+var service = new OrderService();
+
+service.OrderPlaced += (sender, e) => Console.WriteLine($"Email sent for order {e.OrderId}");
+service.OrderPlaced += (sender, e) => Console.WriteLine($"Warehouse notified for order {e.OrderId}");
+
+service.PlaceOrder(101);
+// Email sent for order 101
+// Warehouse notified for order 101
+```
+
+**Note:**
+- We raise the event from a `protected virtual OnXxx` method so that child classes can override how it is raised.
+- `?.Invoke` ensures we do not get a `NullReferenceException` when nobody has subscribed.
+- **Always unsubscribe (`-=`)** when the subscriber is done. The publisher holds a reference to the subscriber, so if you forget to unsubscribe, the garbage collector cannot clean up the subscriber. This is one of the most common causes of **memory leaks** in .NET applications.
 
 ### Q36. Delegate vs Events.
 
-**In simple words:** A **delegate** is a method pointer that **anyone** holding it can call or replace. An **event** is a **protected** delegate: outsiders can only subscribe/unsubscribe, and only the owning class can raise it.
+This is one of the most asked questions, and the answer is very simple: **an event is an encapsulated delegate.**
 
-**Real-life example:** A delegate is a phone number written on a public wall - anyone can call it or erase it. An event is a WhatsApp group where only the admin can post; members can only join or leave.
+To see why we need that encapsulation, let us see what goes wrong if we expose a plain delegate.
 
-**How it works / key points:**
-
-| | Delegate | Event |
-|---|---|---|
-| What it is | A type (method pointer) | A class member that wraps a delegate (`event` keyword) |
-| Call it from outside the class | Yes | No - only the declaring class |
-| Assign with `=` from outside | Yes (can wipe out other subscribers) | No - only `+=` / `-=` |
-| Use case | Callbacks, passing methods as parameters, LINQ | Publisher-subscriber notifications |
-| Use as a parameter / local variable | Yes | No (it is a class member) |
-| Dependency | Stands alone | Built on top of delegates |
-
-**Code example:**
 ```csharp
 public class Publisher
 {
-    public Action? OnChangeDelegate;          // public delegate field - no protection
-    public event Action? OnChangeEvent;       // event - protected
+    public Action? OnChangeDelegate;      // plain public delegate
+    public event Action? OnChangeEvent;   // event
 }
 
 var p = new Publisher();
-p.OnChangeDelegate = null;     // allowed - destroys all subscribers!
-p.OnChangeDelegate?.Invoke();  // allowed - outsiders can raise it
-p.OnChangeEvent = null;        // compile error - only += / -= allowed outside
-p.OnChangeEvent();             // compile error - only Publisher can raise it
+
+// With a plain delegate, outsiders can do dangerous things:
+p.OnChangeDelegate = null;        // wipes out ALL subscribers
+p.OnChangeDelegate?.Invoke();     // raises it from outside the publisher
+
+// With an event, the compiler stops both:
+p.OnChangeEvent = null;           // compile error - only += and -= allowed
+p.OnChangeEvent();                // compile error - only Publisher can raise it
 ```
 
-**Say this in the interview:**
-> "A delegate is a type-safe function pointer that anyone holding it can invoke or reassign. An event is a restricted delegate member - outsiders can only subscribe and unsubscribe, and only the owning class can raise it. In one line: an event is an encapsulated delegate."
+So the `event` keyword puts a protective wrapper over the delegate.
 
-One-liner for interviews: **"An event is an encapsulated delegate."**
+| Aspect | Delegate | Event |
+|---|---|---|
+| What it is | A type - a function pointer | A class member that wraps a delegate |
+| Invoke from outside the class | Yes | No - only the declaring class |
+| Assign with `=` from outside | Yes - can remove all subscribers | No - only `+=` and `-=` |
+| Use as a parameter or local variable | Yes | No |
+| Typical use | Callbacks, LINQ, passing methods | Publisher-subscriber notifications |
+| Relationship | Independent | Built on top of a delegate |
+
+**When to use what:**
+- Use a **delegate** (`Func` / `Action`) when you want to **pass a method** to another method - callbacks, LINQ, strategies.
+- Use an **event** when an object needs to **notify many subscribers** that something has happened.
+
+**In one line for the interview:** "Delegate is a function pointer; event is an encapsulated delegate - subscribers can only add or remove handlers, and only the publisher can raise it."
 
 ---
 
